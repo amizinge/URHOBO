@@ -1,0 +1,27 @@
+{
+  "name": "Digital Urhobo Ancestral Registry",
+  "short_name": "Urhobo Registry",
+  "description": "Connecting Urhobo people worldwide through digital ancestral records",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#eab308",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["social", "lifestyle", "reference"],
+  "lang": "en",
+  "dir": "ltr"
+}

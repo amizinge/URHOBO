@@ -1,0 +1,313 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ELDER
+  VERIFIER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum PrivacyLevel {
+  PUBLIC
+  FAMILY_ONLY
+  PRIVATE
+}
+
+enum RelationType {
+  PARENT
+  CHILD
+  SPOUSE
+  SIBLING
+  OTHER
+}
+
+enum ArchiveCategory {
+  MARRIAGE_RITES
+  KOLA_NUT_RITUALS
+  CORONATION_CUSTOMS
+  FESTIVALS
+  ORIGIN_STORIES
+  MIGRATION_HISTORY
+  OTHER
+}
+
+enum HallOfFameCategory {
+  GOVERNANCE
+  ACADEMIA
+  ARTS
+  BUSINESS
+  SPORTS
+  DIASPORA
+  OTHER
+}
+
+enum GeoUnitType {
+  KINGDOM
+  VILLAGE
+  TOWN
+  OTHER
+}
+
+enum VerificationType {
+  PROFILE_VERIFICATION
+  FAMILY_LINK_VERIFICATION
+  DOCUMENT_VERIFICATION
+}
+
+enum ActionType {
+  CREATE_PROFILE
+  UPDATE_PROFILE
+  ADD_RELATION
+  VERIFY_PROFILE
+  REJECT_PROFILE
+  CREATE_ARCHIVE_ENTRY
+  APPROVE_ARCHIVE_ENTRY
+  CREATE_HOF_ENTRY
+  APPROVE_HOF_ENTRY
+}
+
+model User {
+  id                String             @id @default(cuid())
+  email             String             @unique
+  password          String
+  phone             String?
+  role              Role               @default(USER)
+  country           String?
+  state             String?
+  city              String?
+  preferredLanguage String             @default("en")
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  isEmailVerified   Boolean            @default(false)
+  
+  // Relations
+  profile           PersonProfile?
+  createdRelations  FamilyRelation[]   @relation("CreatedBy")
+  archiveEntries    CulturalArchiveEntry[]
+  hofEntries        HallOfFameProfile[]
+  verificationRequests VerificationRequest[]
+  assignedVerifications VerificationRequest[] @relation("AssignedTo")
+  uploads           DocumentUpload[]
+  auditLogs         AuditLog[]
+  
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  
+  @@map("users")
+}
+
+model PersonProfile {
+  id                String             @id @default(cuid())
+  uain              String             @unique
+  userId            String             @unique
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  fullName          String
+  clan              String?
+  village           String?
+  kingdom           String?
+  
+  // Ancestors
+  fatherName        String?
+  grandfatherName   String?
+  greatgrandfatherName String?
+  
+  dateOfBirth       DateTime?
+  placeOfBirth      String?
+  
+  countryOfResidence String?
+  stateOfResidence  String?
+  cityOfResidence   String?
+  
+  education         String? // JSON string for structured data
+  occupation        String?
+  maritalStatus     String?
+  
+  profilePhotoUrl   String?
+  
+  privacyContactInfo PrivacyLevel @default(FAMILY_ONLY)
+  privacyLocation    PrivacyLevel @default(PUBLIC)
+  
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  
+  // Relations
+  relationsFrom     FamilyRelation[] @relation("FromProfile")
+  relationsTo       FamilyRelation[] @relation("ToProfile")
+  uploads           DocumentUpload[]
+  verificationRequests VerificationRequest[]
+  
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  
+  @@map("person_profiles")
+}
+
+model FamilyRelation {
+  id                String             @id @default(cuid())
+  fromProfileId     String
+  fromProfile       PersonProfile      @relation("FromProfile", fields: [fromProfileId], references: [id], onDelete: Cascade)
+  toProfileId       String
+  toProfile         PersonProfile      @relation("ToProfile", fields: [toProfileId], references: [id], onDelete: Cascade)
+  
+  relationType      RelationType
+  createdByUserId   String
+  createdBy         User               @relation("CreatedBy", fields: [createdByUserId], references: [id])
+  
+  isVerified        Boolean            @default(false)
+  verificationSource String?           @default("SYSTEM")
+  
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  
+  @@unique([fromProfileId, toProfileId, relationType])
+  @@map("family_relations")
+}
+
+model CulturalArchiveEntry {
+  id                String             @id @default(cuid())
+  title             String
+  category          ArchiveCategory
+  kingdom           String?
+  village           String?
+  language          String             @default("en")
+  body              String             // Rich text content
+  
+  createdByUserId   String
+  createdBy         User               @relation(fields: [createdByUserId], references: [id])
+  
+  isApproved        Boolean            @default(false)
+  approvedByUserId  String?
+  approvedBy        User?              @relation(fields: [approvedByUserId], references: [id])
+  
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  
+  @@map("cultural_archive")
+}
+
+model HallOfFameProfile {
+  id                String             @id @default(cuid())
+  personProfileId   String?            @unique
+  personProfile     PersonProfile?     @relation(fields: [personProfileId], references: [id])
+  
+  fullName          String
+  shortBio          String
+  category          HallOfFameCategory
+  achievements      String             // Rich text
+  era               String?            // e.g., "1950-2020"
+  
+  photoUrl          String?
+  videoLinks        String?            // JSON array
+  
+  language          String             @default("en")
+  
+  isApproved        Boolean            @default(false)
+  approvedByUserId  String?
+  approvedBy        User?              @relation(fields: [approvedByUserId], references: [id])
+  
+  createdByUserId   String
+  createdBy         User               @relation(fields: [createdByUserId], references: [id])
+  
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  
+  @@map("hall_of_fame")
+}
+
+model GeoUnit {
+  id                String             @id @default(cuid())
+  type              GeoUnitType
+  name              String
+  parentId          String?
+  parent            GeoUnit?           @relation("GeoHierarchy", fields: [parentId], references: [id])
+  children          GeoUnit[]          @relation("GeoHierarchy")
+  
+  latitude          Float?
+  longitude         Float?
+  
+  description       String?
+  
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  
+  @@map("geo_units")
+}
+
+model VerificationRequest {
+  id                String             @id @default(cuid())
+  requesterUserId   String
+  requester         User               @relation(fields: [requesterUserId], references: [id])
+  
+  targetProfileId   String
+  targetProfile     PersonProfile      @relation(fields: [targetProfileId], references: [id])
+  
+  type              VerificationType
+  status            VerificationStatus @default(PENDING)
+  
+  assignedToUserId  String?
+  assignedTo        User?              @relation("AssignedTo", fields: [assignedToUserId], references: [id])
+  
+  evidence          String?            // JSON object with document URLs, notes
+  decisionNotes     String?
+  
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  
+  @@map("verification_requests")
+}
+
+model DocumentUpload {
+  id                String             @id @default(cuid())
+  ownerUserId       String
+  owner             User               @relation(fields: [ownerUserId], references: [id])
+  
+  profileId         String?
+  profile           PersonProfile?     @relation(fields: [profileId], references: [id])
+  
+  fileUrl           String
+  fileType          String
+  fileSize          Int
+  description       String?
+  
+  isVerified        Boolean            @default(false)
+  verifiedByUserId  String?
+  verifiedBy        User?              @relation(fields: [verifiedByUserId], references: [id])
+  
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  
+  @@map("document_uploads")
+}
+
+model AuditLog {
+  id                String             @id @default(cuid())
+  actorUserId       String
+  actor             User               @relation(fields: [actorUserId], references: [id])
+  
+  actionType        ActionType
+  entityType        String
+  entityId          String
+  
+  metadata          Json?
+  
+  timestamp         DateTime           @default(now())
+  
+  @@map("audit_logs")
+}
